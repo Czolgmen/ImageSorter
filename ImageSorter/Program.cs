@@ -2,6 +2,7 @@ using ImageSorter.Application;
 using ImageSorter.Configuration;
 using ImageSorter.Core.Interfaces;
 using ImageSorter.Infrastructure.Exif;
+using ImageSorter.Infrastructure.Geocoding;
 using ImageSorter.Infrastructure.Scanning;
 using ImageSorter.Infrastructure.Watching;
 
@@ -11,7 +12,12 @@ Directory.CreateDirectory(options.OutputRoot);
 
 ISourceScanner scanner = new SourceScanner(options);
 IExifReader exifReader = new ExifReader();
-ISourceProcessor processor = new ExifSourceProcessor(exifReader);
+using var httpClient = new HttpClient
+{
+    Timeout = TimeSpan.FromSeconds(8)
+};
+IReverseGeocoder reverseGeocoder = new CachedReverseGeocoder(new NominatimReverseGeocoder(httpClient));
+ISourceProcessor processor = new ExifSourceProcessor(exifReader, reverseGeocoder);
 IWatchService watchService = new RecursiveWatchService(options);
 
 var app = new SorterApplication(scanner, processor, watchService, options);

@@ -3,9 +3,9 @@ using ImageSorter.Core.Models;
 
 namespace ImageSorter.Application;
 
-public sealed class ExifSourceProcessor(IExifReader exifReader) : ISourceProcessor
+public sealed class ExifSourceProcessor(IExifReader exifReader, IReverseGeocoder reverseGeocoder) : ISourceProcessor
 {
-    public Task ProcessAsync(IReadOnlyCollection<SourceItem> sourceItems, CancellationToken cancellationToken)
+    public async Task ProcessAsync(IReadOnlyCollection<SourceItem> sourceItems, CancellationToken cancellationToken)
     {
         foreach (var item in sourceItems.OrderBy(item => item.FullPath))
         {
@@ -27,9 +27,17 @@ public sealed class ExifSourceProcessor(IExifReader exifReader) : ISourceProcess
             var gpsText = exif.Latitude is not null && exif.Longitude is not null
                 ? $"{exif.Latitude:F6}, {exif.Longitude:F6}"
                 : "brak";
-            Console.WriteLine($"[exif] {item.FullPath} | data={dateText} | gps={gpsText}");
-        }
+            var locationText = "brak";
+            if (exif.Latitude is not null && exif.Longitude is not null)
+            {
+                var location = await reverseGeocoder.ResolveAsync(exif.Latitude.Value, exif.Longitude.Value, cancellationToken);
+                if (location is not null)
+                {
+                    locationText = $"{location.Country}/{location.Locality}";
+                }
+            }
 
-        return Task.CompletedTask;
+            Console.WriteLine($"[exif] {item.FullPath} | data={dateText} | gps={gpsText} | lokacja={locationText}");
+        }
     }
 }
