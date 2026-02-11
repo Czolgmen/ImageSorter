@@ -6,7 +6,8 @@ namespace ImageSorter.Application;
 public sealed class ExifSourceProcessor(
     IExifReader exifReader,
     IReverseGeocoder reverseGeocoder,
-    IArchiveImageExtractor archiveImageExtractor) : ISourceProcessor
+    IArchiveImageExtractor archiveImageExtractor,
+    IPhotoOrganizer photoOrganizer) : ISourceProcessor
 {
     public async Task ProcessAsync(IReadOnlyCollection<SourceItem> sourceItems, CancellationToken cancellationToken)
     {
@@ -20,7 +21,7 @@ public sealed class ExifSourceProcessor(
                 continue;
             }
 
-            await ProcessImageAsync(item.FullPath, item.FullPath, cancellationToken);
+            await ProcessFileImageAsync(item, cancellationToken);
         }
     }
 
@@ -38,22 +39,33 @@ public sealed class ExifSourceProcessor(
             cancellationToken.ThrowIfCancellationRequested();
             using var stream = new MemoryStream(entry.Content, writable: false);
             var sourceLabel = $"{entry.ArchivePath}::{entry.EntryPath}";
-            await ProcessImageAsync(sourceLabel, stream, cancellationToken);
+            await ProcessArchiveImageAsync(sourceLabel, entry, stream, cancellationToken);
         }
     }
 
-    private async Task ProcessImageAsync(string sourceLabel, string imagePath, CancellationToken cancellationToken)
+    private async Task ProcessFileImageAsync(SourceItem imageItem, CancellationToken cancellationToken)
     {
-        if (!exifReader.TryRead(imagePath, out var exif))
+        if (!exifReader.TryRead(imageItem.FullPath, out var exif))
         {
-            Console.WriteLine($"[exif] brak metadanych: {sourceLabel}");
+            Console.WriteLine($"[exif] brak metadanych: {imageItem.FullPath}");
             return;
         }
 
-        await PrintResolvedMetadataAsync(sourceLabel, exif, cancellationToken);
+        var resolvedLocation = await ResolveLocationAsync(exif, cancellationToken);
+        await PrintResolvedMetadataAsync(imageItem.FullPath, exif, resolvedLocation);
+        await photoOrganizer.OrganizeFromFileAsync(
+            imageItem.FullPath,
+            imageItem.RelativeDirectory,
+            exif,
+            resolvedLocation,
+            cancellationToken);
     }
 
-    private async Task ProcessImageAsync(string sourceLabel, Stream imageStream, CancellationToken cancellationToken)
+    private async Task ProcessArchiveImageAsync(
+        string sourceLabel,
+        ArchiveImageEntry archiveEntry,
+        Stream imageStream,
+        CancellationToken cancellationToken)
     {
         if (!exifReader.TryRead(imageStream, out var exif))
         {
@@ -61,25 +73,36 @@ public sealed class ExifSourceProcessor(
             return;
         }
 
-        await PrintResolvedMetadataAsync(sourceLabel, exif, cancellationToken);
+        var resolvedLocation = await ResolveLocationAsync(exif, cancellationToken);
+        await PrintResolvedMetadataAsync(sourceLabel, exif, resolvedLocation);
+        await photoOrganizer.OrganizeFromMemoryAsync(
+            archiveEntry.Content,
+            Path.GetFileName(archiveEntry.EntryPath),
+            archiveEntry.RelativeDirectory,
+            exif,
+            resolvedLocation,
+            cancellationToken);
     }
 
-    private async Task PrintResolvedMetadataAsync(string sourceLabel, ExifData exif, CancellationToken cancellationToken)
+    private async Task<ResolvedLocation?> ResolveLocationAsync(ExifData exif, CancellationToken cancellationToken)
+    {
+        if (exif.Latitude is not null && exif.Longitude is not null)
+        {
+            return await reverseGeocoder.ResolveAsync(exif.Latitude.Value, exif.Longitude.Value, cancellationToken);
+        }
+
+        return null;
+    }
+
+    private static Task PrintResolvedMetadataAsync(string sourceLabel, ExifData exif, ResolvedLocation? location)
     {
         var dateText = exif.TakenAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "brak";
         var gpsText = exif.Latitude is not null && exif.Longitude is not null
             ? $"{exif.Latitude:F6}, {exif.Longitude:F6}"
             : "brak";
-        var locationText = "brak";
-        if (exif.Latitude is not null && exif.Longitude is not null)
-        {
-            var location = await reverseGeocoder.ResolveAsync(exif.Latitude.Value, exif.Longitude.Value, cancellationToken);
-            if (location is not null)
-            {
-                locationText = $"{location.Country}/{location.Locality}";
-            }
-        }
+        var locationText = location is null ? "brak" : $"{location.Country}/{location.Locality}";
 
         Console.WriteLine($"[exif] {sourceLabel} | data={dateText} | gps={gpsText} | lokacja={locationText}");
+        return Task.CompletedTask;
     }
 }

@@ -65,6 +65,29 @@ public sealed class RecursiveWatchService(SorterOptions options) : IWatchService
             return;
         }
 
+        if (IsInsideOutputRoot(fullPath))
+        {
+            return;
+        }
+
         _onSourceChanged?.Invoke(fullPath);
+    }
+
+    private bool IsInsideOutputRoot(string fullPath)
+    {
+        var outputRoot = EnsureTrailingSeparator(options.OutputRoot);
+        var target = EnsureTrailingSeparator(fullPath);
+        return target.StartsWith(outputRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string EnsureTrailingSeparator(string path)
+    {
+        var normalized = Path.GetFullPath(path);
+        if (normalized.EndsWith(Path.DirectorySeparatorChar) || normalized.EndsWith(Path.AltDirectorySeparatorChar))
+        {
+            return normalized;
+        }
+
+        return normalized + Path.DirectorySeparatorChar;
     }
 }

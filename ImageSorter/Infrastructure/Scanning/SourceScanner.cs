@@ -28,6 +28,11 @@ public sealed class SourceScanner(SorterOptions options) : ISourceScanner
         foreach (var path in fullPaths)
         {
             var fullPath = Path.GetFullPath(path);
+            if (IsInsideOutputRoot(fullPath))
+            {
+                continue;
+            }
+
             var kind = DetectKind(fullPath);
             if (kind is null)
             {
@@ -66,5 +71,23 @@ public sealed class SourceScanner(SorterOptions options) : ISourceScanner
         }
 
         return null;
+    }
+
+    private bool IsInsideOutputRoot(string fullPath)
+    {
+        var outputRoot = EnsureTrailingSeparator(options.OutputRoot);
+        var target = EnsureTrailingSeparator(fullPath);
+        return target.StartsWith(outputRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string EnsureTrailingSeparator(string path)
+    {
+        var normalized = Path.GetFullPath(path);
+        if (normalized.EndsWith(Path.DirectorySeparatorChar) || normalized.EndsWith(Path.AltDirectorySeparatorChar))
+        {
+            return normalized;
+        }
+
+        return normalized + Path.DirectorySeparatorChar;
     }
 }
