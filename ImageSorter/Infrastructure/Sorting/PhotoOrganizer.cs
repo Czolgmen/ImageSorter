@@ -61,7 +61,7 @@ public sealed class PhotoOrganizer(SorterOptions options) : IPhotoOrganizer
         var month = date?.Month.ToString("00") ?? "nieznany-miesiac";
         var day = date?.Day.ToString("00") ?? "nieznany-dzien";
 
-        var root = Path.Combine(options.OutputRoot, "by-date", NormalizeRelativeDirectory(relativeDirectory), year, month, day);
+        var root = BuildRootPath("by-date", relativeDirectory, year, month, day);
         return GetUniquePath(root, sourceFileName);
     }
 
@@ -69,8 +69,25 @@ public sealed class PhotoOrganizer(SorterOptions options) : IPhotoOrganizer
     {
         var country = NormalizePathSegment(location?.Country ?? "Nieznany kraj");
         var locality = NormalizePathSegment(location?.Locality ?? "Nieznana miejscowosc");
-        var root = Path.Combine(options.OutputRoot, "by-location", NormalizeRelativeDirectory(relativeDirectory), country, locality);
+        var root = BuildRootPath("by-location", relativeDirectory, country, locality);
         return GetUniquePath(root, sourceFileName);
+    }
+
+    private string BuildRootPath(string branch, string relativeDirectory, params string[] trailingSegments)
+    {
+        var segments = new List<string> { options.OutputRoot, branch };
+
+        if (options.PreserveSourceSubdirectories)
+        {
+            var sourceDirectory = NormalizeRelativeDirectory(relativeDirectory);
+            if (!string.IsNullOrWhiteSpace(sourceDirectory))
+            {
+                segments.Add(sourceDirectory);
+            }
+        }
+
+        segments.AddRange(trailingSegments);
+        return Path.Combine(segments.ToArray());
     }
 
     private static string GetUniquePath(string destinationDirectory, string sourceFileName)

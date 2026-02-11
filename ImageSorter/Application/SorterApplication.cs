@@ -18,6 +18,9 @@ public sealed class SorterApplication(
     {
         Console.WriteLine($"[app] monitorowanie katalogu: {options.SourceRoot}");
         Console.WriteLine($"[app] katalog docelowy: {options.OutputRoot}");
+        Console.WriteLine(options.PreserveSourceSubdirectories
+            ? "[app] tryb wyjscia: z podkatalogami zrodla"
+            : "[app] tryb wyjscia: bez podkatalogow zrodla (domyslnie)");
 
         if (options.ScanOnStart)
         {
