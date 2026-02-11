@@ -14,19 +14,53 @@ public sealed class ExifReader : IExifReader
 
     public bool TryRead(string imagePath, out ExifData exifData)
     {
-        exifData = new ExifData(null, null, null);
-
         try
         {
             using var stream = File.OpenRead(imagePath);
-            if (stream.Length < 8)
+            return TryRead(stream, out exifData);
+        }
+        catch (IOException)
+        {
+            exifData = new ExifData(null, null, null);
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            exifData = new ExifData(null, null, null);
+            return false;
+        }
+    }
+
+    public bool TryRead(Stream imageStream, out ExifData exifData)
+    {
+        exifData = new ExifData(null, null, null);
+        if (!imageStream.CanRead)
+        {
+            return false;
+        }
+
+        Stream workingStream = imageStream;
+        var disposeWorkingStream = false;
+        if (!imageStream.CanSeek)
+        {
+            var buffer = new MemoryStream();
+            imageStream.CopyTo(buffer);
+            buffer.Position = 0;
+            workingStream = buffer;
+            disposeWorkingStream = true;
+        }
+
+        try
+        {
+            if (workingStream.Length < 8)
             {
                 return false;
             }
 
-            using var reader = new BinaryReader(stream, Encoding.ASCII, leaveOpen: true);
+            workingStream.Position = 0;
+            using var reader = new BinaryReader(workingStream, Encoding.ASCII, leaveOpen: true);
             var header = reader.ReadBytes(4);
-            stream.Position = 0;
+            workingStream.Position = 0;
 
             byte[]? tiffBytes = null;
             if (header[0] == 0xFF && header[1] == 0xD8)
@@ -35,7 +69,7 @@ public sealed class ExifReader : IExifReader
             }
             else if (LooksLikeTiff(header))
             {
-                tiffBytes = reader.ReadBytes((int)stream.Length);
+                tiffBytes = reader.ReadBytes((int)workingStream.Length);
             }
 
             if (tiffBytes is null || tiffBytes.Length == 0)
@@ -47,11 +81,20 @@ public sealed class ExifReader : IExifReader
         }
         catch (IOException)
         {
+            exifData = new ExifData(null, null, null);
             return false;
         }
-        catch (UnauthorizedAccessException)
+        catch (ObjectDisposedException)
         {
+            exifData = new ExifData(null, null, null);
             return false;
+        }
+        finally
+        {
+            if (disposeWorkingStream)
+            {
+                workingStream.Dispose();
+            }
         }
     }
 

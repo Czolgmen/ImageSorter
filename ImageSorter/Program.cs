@@ -1,6 +1,7 @@
 using ImageSorter.Application;
 using ImageSorter.Configuration;
 using ImageSorter.Core.Interfaces;
+using ImageSorter.Infrastructure.Archives;
 using ImageSorter.Infrastructure.Exif;
 using ImageSorter.Infrastructure.Geocoding;
 using ImageSorter.Infrastructure.Scanning;
@@ -17,7 +18,8 @@ using var httpClient = new HttpClient
     Timeout = TimeSpan.FromSeconds(8)
 };
 IReverseGeocoder reverseGeocoder = new CachedReverseGeocoder(new NominatimReverseGeocoder(httpClient));
-ISourceProcessor processor = new ExifSourceProcessor(exifReader, reverseGeocoder);
+IArchiveImageExtractor archiveImageExtractor = new ArchiveImageExtractor();
+ISourceProcessor processor = new ExifSourceProcessor(exifReader, reverseGeocoder, archiveImageExtractor);
 IWatchService watchService = new RecursiveWatchService(options);
 
 var app = new SorterApplication(scanner, processor, watchService, options);
