@@ -89,6 +89,11 @@ public sealed class ExifReader : IExifReader
             exifData = new ExifData(null, null, null);
             return false;
         }
+        catch (NotSupportedException)
+        {
+            exifData = new ExifData(null, null, null);
+            return false;
+        }
         finally
         {
             if (disposeWorkingStream)
