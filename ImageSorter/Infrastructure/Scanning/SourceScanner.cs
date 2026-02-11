@@ -18,20 +18,25 @@ public sealed class SourceScanner(SorterOptions options) : ISourceScanner
             return [];
         }
 
-        var paths = Directory.EnumerateFiles(options.SourceRoot, "*", SearchOption.AllDirectories);
+        return Resolve(Directory.EnumerateFiles(options.SourceRoot, "*", SearchOption.AllDirectories));
+    }
+
+    public IReadOnlyCollection<SourceItem> Resolve(IEnumerable<string> fullPaths)
+    {
         var result = new List<SourceItem>();
 
-        foreach (var path in paths)
+        foreach (var path in fullPaths)
         {
-            var kind = DetectKind(path);
+            var fullPath = Path.GetFullPath(path);
+            var kind = DetectKind(fullPath);
             if (kind is null)
             {
                 continue;
             }
 
-            var directory = Path.GetDirectoryName(path) ?? options.SourceRoot;
+            var directory = Path.GetDirectoryName(fullPath) ?? options.SourceRoot;
             var relativeDirectory = Path.GetRelativePath(options.SourceRoot, directory);
-            result.Add(new SourceItem(path, relativeDirectory, kind.Value));
+            result.Add(new SourceItem(fullPath, relativeDirectory, kind.Value));
         }
 
         return result;

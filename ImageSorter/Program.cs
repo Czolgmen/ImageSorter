@@ -1,6 +1,7 @@
 using ImageSorter.Application;
 using ImageSorter.Configuration;
 using ImageSorter.Core.Interfaces;
+using ImageSorter.Infrastructure.Exif;
 using ImageSorter.Infrastructure.Scanning;
 using ImageSorter.Infrastructure.Watching;
 
@@ -9,7 +10,8 @@ Directory.CreateDirectory(options.SourceRoot);
 Directory.CreateDirectory(options.OutputRoot);
 
 ISourceScanner scanner = new SourceScanner(options);
-ISourceProcessor processor = new NoOpSourceProcessor();
+IExifReader exifReader = new ExifReader();
+ISourceProcessor processor = new ExifSourceProcessor(exifReader);
 IWatchService watchService = new RecursiveWatchService(options);
 
 var app = new SorterApplication(scanner, processor, watchService, options);
@@ -22,16 +24,3 @@ Console.CancelKeyPress += (_, eventArgs) =>
 };
 
 await app.RunAsync(cts.Token);
-
-internal sealed class NoOpSourceProcessor : ISourceProcessor
-{
-    public Task ProcessAsync(IReadOnlyCollection<string> sourcePaths, CancellationToken cancellationToken)
-    {
-        foreach (var path in sourcePaths.OrderBy(path => path))
-        {
-            Console.WriteLine($"[scan] znaleziono: {path}");
-        }
-
-        return Task.CompletedTask;
-    }
-}

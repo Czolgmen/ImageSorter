@@ -22,7 +22,7 @@ public sealed class SorterApplication(
         if (options.ScanOnStart)
         {
             var initialScanItems = sourceScanner.Scan();
-            await sourceProcessor.ProcessAsync(initialScanItems.Select(item => item.FullPath).ToArray(), cancellationToken);
+            await sourceProcessor.ProcessAsync(initialScanItems, cancellationToken);
         }
 
         watchService.Start(RegisterChange);
@@ -69,6 +69,7 @@ public sealed class SorterApplication(
             _pendingPaths.Clear();
         }
 
-        return sourceProcessor.ProcessAsync(pending, cancellationToken);
+        var sourceItems = sourceScanner.Resolve(pending);
+        return sourceProcessor.ProcessAsync(sourceItems, cancellationToken);
     }
 }
